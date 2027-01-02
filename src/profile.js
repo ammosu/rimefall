@@ -6,7 +6,11 @@ import {cleanPins} from './plan.js';
 export const SAVE_KEY='rimefall-1';
 export const defaults={
   language:'en',camera:'helmet',quality:'high',weather:'day',motion:1,
-  distortion:.8,goggles:false,trickCam:true,guide:true,airHints:true,sound:true,music:true,
+  // Helmet view stays first-person through tricks, rotating with the
+  // rider's head through spins and flips, unless the player picks the
+  // pole-cam cut or steady view in Settings; rotateTrickCam marks profiles
+  // already migrated to that default (see loadProfile).
+  distortion:.8,goggles:false,trickCam:'rotate',rotateTrickCam:true,guide:true,airHints:true,sound:true,music:true,
   volume:.65,invert:false,rumble:true,steering:1,bindings:DEFAULT_BINDINGS,kit:0,board:false
 };
 export function newProfile() {
@@ -46,6 +50,12 @@ export function loadProfile(storage) {
       }
     }
     if(!conditions(p).includes(p.settings.weather))p.settings.weather='day';
+    // One-time migration: profiles saved before the rotating-helmet
+    // default carry an older default, not necessarily a player choice.
+    if(data.settings?.rotateTrickCam!==true){
+      p.settings.trickCam='rotate';
+      p.settings.rotateTrickCam=true;
+    }
   }catch{} // A blocked storage area must never prevent starting a run.
   return p;
 }

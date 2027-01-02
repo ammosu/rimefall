@@ -8,7 +8,16 @@ import {lines} from '../src/course.js';
 import {newProfile,saveProfile,loadProfile} from '../src/profile.js';
 
 const p=newProfile();
-assert.equal(p.settings.trickCam,true);
+assert.equal(p.settings.trickCam,'rotate','helmet view rotates with the head through tricks by default');
+// A profile saved under an older default migrates to rotate once, then an
+// explicit player choice sticks.
+{
+  const legacy=newProfile();
+  legacy.settings.trickCam=true;delete legacy.settings.rotateTrickCam;
+  const legacyStore={setItem(k,v){this[k]=v;},getItem(k){return this[k];}};
+  saveProfile(legacy,legacyStore);
+  assert.equal(loadProfile(legacyStore).settings.trickCam,'rotate');
+}
 const store={setItem(k,v){this[k]=v;},getItem(k){return this[k];}};
 for(const mode of [false,'rotate',true]){
   p.settings.trickCam=mode;saveProfile(p,store);

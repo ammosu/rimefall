@@ -174,7 +174,9 @@ function helmet(cam,s,opts){
 
 export function frameCamera(cam,s,requested,opts) {
   let mode=requested==='photo'&&!opts.photo?'helmet':requested;
-  if(s.crashed&&['helmet','chase','pole'].includes(mode))mode='spill';
+  // A wipeout keeps the eyeball camera when helmet view is chosen; only
+  // third-person views swing out to watch the spill.
+  if(s.crashed&&['chase','pole'].includes(mode))mode='spill';
   const trick=abs(s.spin)+abs(s.flip)>.24||s.timeSinceLand<.46&&
     (s.lastLanding?.spin||s.lastLanding?.flip);
   if(mode==='helmet'&&trick&&opts.trickCam===true) mode='pole';

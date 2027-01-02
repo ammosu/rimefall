@@ -2,6 +2,7 @@ import {clamp,smooth} from './terrain.js';
 import {GRABS} from './physics.js';
 import {createFeedback} from './feedback.js';
 import {ACTIONS,DEFAULT_BINDINGS,aliases,normalizeBindings,validBinding} from './bindings.js';
+import {createBodyControls} from './body-controls.js';
 
 const axis=n=>clamp(n,-1,1);
 const stick=n=>Math.sign(n)*clamp((Math.abs(n)-.13)/.87);
@@ -26,6 +27,9 @@ export function createControls(canvas,api,host=globalThis){
   let source,bindings,waiting=null,suspended=false;
   let queued=false,padQueued=false,pad=null,previous=[],lastDevice='keyboard';
   let sample;
+  // Webcam body tracking merges into the same sample as every other device;
+  // it stays inert (and loads nothing) until the player enables it.
+  const body=createBodyControls(host,{playing:()=>api.playing(),airborne:()=>api.airborne?.(),view:()=>api.view?.(),command:code=>api.key(code)});
   const pointing={steer:0,lean:0,spin:0,flip:0,yaw:0,pitch:0};
   const look={yaw:0,pitch:0};
   const current=()=>api.playing();
@@ -242,15 +246,16 @@ export function createControls(canvas,api,host=globalThis){
     if(suspended||waiting)return {steer:0,lean:0,brake:0,jump:false,spin:0,flip:0,grab:''};
     updateBindings();
     const b=bindings.pad;
-    const jump=!!(queued||padQueued||k('jump')||touch.has('jump')||pressed(b.jump));
+    const bod=body.read();
+    const jump=!!(queued||padQueued||k('jump')||touch.has('jump')||pressed(b.jump)||bod.jump);
     queued=padQueued=false;
-    const steer=axis((k('right')-k('left')+pointing.steer+moved(0))*settings.steering);
-    const lean=axis(k('tuck')-k('back')+pointing.lean-moved(1)+trigger(b.tuck));
-    const brake=Math.max(k('brake'),+touch.has('brake'),trigger(b.brake));
+    const steer=axis((k('right')-k('left')+pointing.steer+moved(0)+bod.steer)*settings.steering);
+    const lean=axis(k('tuck')-k('back')+pointing.lean-moved(1)+trigger(b.tuck)+bod.lean);
+    const brake=Math.max(k('brake'),+touch.has('brake'),trigger(b.brake),bod.brake);
     const x=moved(2),y=moved(3);
-    const spin=axis(k('spinRight')-k('spinLeft')+airAxis(pointing.spin,pointing.flip)+airAxis(x,y));
-    const flip=axis(k('backflip')-k('front')+airAxis(pointing.flip,pointing.spin)+airAxis(y,x))*(settings.invert?-1:1);
-    let grab=k('mute')?'mute':k('shifty')?'shifty':'';
+    const spin=axis(k('spinRight')-k('spinLeft')+airAxis(pointing.spin,pointing.flip)+airAxis(x,y)+bod.spin);
+    const flip=axis(k('backflip')-k('front')+airAxis(pointing.flip,pointing.spin)+airAxis(y,x)+bod.flip)*(settings.invert?-1:1);
+    let grab=k('mute')?'mute':k('shifty')?'shifty':bod.grab;
     for(const name of GRABS)if(held(bindings.keyboard[name])||touch.has(name)||pressed(b[name]))grab=name;
     // A long coast or a held brake normally has thousands of identical ticks.
     // The recorder can retain this immutable sample without cloning each one.
@@ -272,5 +277,5 @@ export function createControls(canvas,api,host=globalThis){
     if(!active||lastDevice!=='pad'||suspended||!pad)rumble.stop();
     else rumble.play(pad,s,events,performance.now());
   }
-  return {clear,poll,read,capture,pointing,gaze,feedback,device:()=>lastDevice};
+  return {clear,poll,read,capture,pointing,gaze,feedback,body,device:()=>body.active()?'body':lastDevice};
 }

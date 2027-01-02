@@ -74,7 +74,8 @@ export async function startGame(){
   const ui=createInterface(a,world,dispatch);
   const controls=createControls(world.renderer.domElement,{
     bindings:()=>settings.bindings,capture:assign,
-    view:()=>a.overlay||a.view,playing:()=>a.view==='run'&&!a.overlay,key,blur:()=>{
+    view:()=>a.overlay||a.view,playing:()=>a.view==='run'&&!a.overlay,
+    airborne:()=>a.view==='run'&&!a.run.s.grounded,key,blur:()=>{
       if(a.view==='run'&&!a.overlay&&!a.auto&&!a.frozen)dispatch('pause');
     }
   });
@@ -649,6 +650,9 @@ export async function startGame(){
       if(code==='KeyG'){dispatch('guide');return true;}
       if(code==='KeyR'&&(a.view==='crash'||a.view==='coached'||a.view==='run'&&a.mode!=='comp')){dispatch('retry');return true;}
       if(code==='KeyT'&&a.mode==='free'&&['run','crash'].includes(a.view)){dispatch('restart');return true;}
+      // Triple clap (body controls): free ride from the top, from anywhere
+      // a run can sensibly be abandoned or started.
+      if(code==='BodyFreeRide'&&['title','gate','run','crash','coached'].includes(a.view)){dispatch('restart');return true;}
       if(code==='KeyH'){dispatch('controls');return true;}
       if(a.view==='gate'&&['KeyW','ArrowUp','KeyA','KeyD'].includes(code)){dispatch('go');return true;}
     }
@@ -689,6 +693,18 @@ export async function startGame(){
         postTime+=STEP;
         apply(stopInput(a.run));
         if(a.run.judge.finished&&postTime>1.44)finish();
+        else if(s.crashed&&postTime>1.1&&controls.device()==='body'){
+          // Body controls: no crash screen. The rider gets back up where
+          // they fell, pointed downhill, and the run continues.
+          Object.assign(s,{crashed:false,crashTime:0,crashStart:null,reason:'',
+            grounded:true,heading:0,edge:0,skid:0,wobble:0,spin:0,flip:0,
+            spinRate:0,flipRate:0,grab:'',airTime:0,vy:0,vx:0,
+            speed:Math.max(7,s.speed*.45)});
+          s.vd=s.speed;
+          a.run.judge.crashed=false;
+          postTime=0;
+          audio.cue('start');
+        }
         else if(s.crashed&&postTime>1.76)setView('crash');
         return;
       }

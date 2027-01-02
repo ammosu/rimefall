@@ -46,3 +46,5 @@ import './preview.mjs';
 
 import './entries.mjs';
 
+
+import './body-controls.mjs';
